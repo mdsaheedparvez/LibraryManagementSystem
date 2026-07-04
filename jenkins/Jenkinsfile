@@ -1,0 +1,288 @@
+// ============================================================
+// Jenkins Pipeline for Library Management System
+// ============================================================
+
+pipeline {
+    agent any
+
+    tools {
+        nodejs 'NodeJS-20'
+        maven 'Maven-3.9'
+        jdk 'JDK-17'
+    }
+
+    environment {
+        REPO_URL = 'https://github.com/your-org/library-management-system.git'
+        DOCKER_REGISTRY = 'your-docker-registry'
+        DOCKER_IMAGE_BACKEND = "${DOCKER_REGISTRY}/library-backend"
+        DOCKER_IMAGE_FRONTEND = "${DOCKER_REGISTRY}/library-frontend"
+        SONAR_HOST_URL = 'http://sonarqube:9000'
+        DEPLOY_DIR = '/opt/tomcat/webapps'
+        BACKEND_PORT = '8080'
+    }
+
+    parameters {
+        choice(name: 'BUILD_TYPE', choices: ['Full Build', 'Backend Only', 'Frontend Only'], description: 'Select build type')
+        choice(name: 'DEPLOY_TYPE', choices: ['Docker', 'Tomcat', 'None'], description: 'Select deployment method')
+        booleanParam(name: 'RUN_TESTS', defaultValue: true, description: 'Run unit tests')
+        booleanParam(name: 'RUN_SONAR', defaultValue: false, description: 'Run SonarQube analysis')
+        booleanParam(name: 'PUSH_DOCKER', defaultValue: false, description: 'Push Docker images to registry')
+    }
+
+    stages {
+        // Stage 1: Checkout Source Code
+        stage('Checkout') {
+            steps {
+                checkout scm
+                script {
+                    echo "Checking out source code from ${REPO_URL}"
+                }
+            }
+        }
+
+        // Stage 2: Build Backend
+        stage('Build Backend') {
+            when {
+                expression { params.BUILD_TYPE in ['Full Build', 'Backend Only'] }
+            }
+            steps {
+                dir('backend') {
+                    script {
+                        echo "Building Spring Boot backend..."
+                        sh 'mvn clean compile -B'
+                    }
+                }
+            }
+            post {
+                success {
+                    echo "Backend compiled successfully"
+                }
+                failure {
+                    error "Backend compilation failed"
+                }
+            }
+        }
+
+        // Stage 3: Run Backend Tests
+        stage('Backend Tests') {
+            when {
+                expression { params.RUN_TESTS && params.BUILD_TYPE in ['Full Build', 'Backend Only'] }
+            }
+            steps {
+                dir('backend') {
+                    script {
+                        echo "Running backend unit tests..."
+                        sh 'mvn test -B'
+                    }
+                }
+            }
+            post {
+                success {
+                    junit 'backend/target/surefire-reports/*.xml'
+                    echo "Backend tests passed"
+                }
+                failure {
+                    error "Backend tests failed"
+                }
+            }
+        }
+
+        // Stage 4: SonarQube Analysis
+        stage('SonarQube Analysis') {
+            when {
+                expression { params.RUN_SONAR }
+            }
+            steps {
+                dir('backend') {
+                    script {
+                        echo "Running SonarQube analysis..."
+                        withSonarQubeEnv('SonarQube') {
+                            sh "mvn sonar:sonar -Dsonar.host.url=${SONAR_HOST_URL}"
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stage 5: Build Frontend
+        stage('Build Frontend') {
+            when {
+                expression { params.BUILD_TYPE in ['Full Build', 'Frontend Only'] }
+            }
+            steps {
+                dir('frontend') {
+                    script {
+                        echo "Building Angular frontend..."
+                        sh 'npm ci'
+                        sh 'npm run build -- --configuration production'
+                    }
+                }
+            }
+            post {
+                success {
+                    echo "Frontend built successfully"
+                }
+                failure {
+                    error "Frontend build failed"
+                }
+            }
+        }
+
+        // Stage 6: Run Frontend Tests
+        stage('Frontend Tests') {
+            when {
+                expression { params.RUN_TESTS && params.BUILD_TYPE in ['Full Build', 'Frontend Only'] }
+            }
+            steps {
+                dir('frontend') {
+                    script {
+                        echo "Running frontend tests..."
+                        sh 'npm run test -- --watch=false --browsers=ChromeHeadless'
+                    }
+                }
+            }
+            post {
+                success {
+                    echo "Frontend tests passed"
+                }
+                failure {
+                    error "Frontend tests failed"
+                }
+            }
+        }
+
+        // Stage 7: Package Backend
+        stage('Package Backend') {
+            when {
+                expression { params.BUILD_TYPE in ['Full Build', 'Backend Only'] }
+            }
+            steps {
+                dir('backend') {
+                    script {
+                        echo "Packaging backend as WAR..."
+                        sh 'mvn package -DskipTests -B'
+                    }
+                }
+            }
+            post {
+                success {
+                    archiveArtifacts artifacts: 'backend/target/*.war', fingerprint: true
+                    echo "Backend packaged successfully"
+                }
+            }
+        }
+
+        // Stage 8: Build Docker Images
+        stage('Build Docker Images') {
+            when {
+                expression { params.DEPLOY_TYPE == 'Docker' }
+            }
+            parallel {
+                stage('Build Backend Docker') {
+                    steps {
+                        script {
+                            echo "Building backend Docker image..."
+                            sh """
+                                docker build -t ${DOCKER_IMAGE_BACKEND}:latest \
+                                    -f docker/Dockerfile.backend .
+                            """
+                        }
+                    }
+                }
+                stage('Build Frontend Docker') {
+                    steps {
+                        script {
+                            echo "Building frontend Docker image..."
+                            sh """
+                                docker build -t ${DOCKER_IMAGE_FRONTEND}:latest \
+                                    -f docker/Dockerfile.frontend .
+                            """
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stage 9: Push Docker Images
+        stage('Push Docker Images') {
+            when {
+                expression { params.PUSH_DOCKER && params.DEPLOY_TYPE == 'Docker' }
+            }
+            steps {
+                script {
+                    echo "Pushing Docker images to registry..."
+                    sh """
+                        docker tag ${DOCKER_IMAGE_BACKEND}:latest ${DOCKER_IMAGE_BACKEND}:${BUILD_NUMBER}
+                        docker push ${DOCKER_IMAGE_BACKEND}:latest
+                        docker push ${DOCKER_IMAGE_BACKEND}:${BUILD_NUMBER}
+
+                        docker tag ${DOCKER_IMAGE_FRONTEND}:latest ${DOCKER_IMAGE_FRONTEND}:${BUILD_NUMBER}
+                        docker push ${DOCKER_IMAGE_FRONTEND}:latest
+                        docker push ${DOCKER_IMAGE_FRONTEND}:${BUILD_NUMBER}
+                    """
+                }
+            }
+        }
+
+        // Stage 10: Deploy to Tomcat
+        stage('Deploy to Tomcat') {
+            when {
+                expression { params.DEPLOY_TYPE == 'Tomcat' }
+            }
+            steps {
+                script {
+                    echo "Deploying WAR to Apache Tomcat..."
+                    sh """
+                        cp backend/target/library-management.war ${DEPLOY_DIR}/library-management.war
+                    """
+                }
+            }
+            post {
+                success {
+                    echo "WAR deployed to Tomcat successfully"
+                }
+            }
+        }
+
+        // Stage 11: Verify Deployment
+        stage('Verify Health') {
+            when {
+                expression { params.DEPLOY_TYPE in ['Docker', 'Tomcat'] }
+            }
+            steps {
+                script {
+                    echo "Verifying application health..."
+                    sleep(15)
+                    sh """
+                        curl -sSf http://localhost:${BACKEND_PORT}/library-api/actuator/health || exit 1
+                    """
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            cleanWs()
+        }
+        success {
+            echo "Pipeline completed successfully!"
+            emailext(
+                to: 'team@library.com',
+                subject: "Build Success: ${env.JOB_NAME} - ${env.BUILD_NUMBER}",
+                body: "The pipeline ${env.JOB_NAME} build ${env.BUILD_NUMBER} completed successfully."
+            )
+        }
+        failure {
+            echo "Pipeline failed!"
+            emailext(
+                to: 'team@library.com',
+                subject: "Build Failed: ${env.JOB_NAME} - ${env.BUILD_NUMBER}",
+                body: "The pipeline ${env.JOB_NAME} build ${env.BUILD_NUMBER} failed. Please check the logs."
+            )
+        }
+        unstable {
+            echo "Pipeline completed with unstable status"
+        }
+    }
+}

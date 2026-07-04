@@ -1,0 +1,5 @@
+.report-form { display: flex; flex-direction: column; gap: 24px; max-width: 600px; margin-top: 16px; }
+.report-options { display: flex; flex-direction: column; gap: 12px; }
+.date-row { display: flex; gap: 16px; }
+.date-row mat-form-field { flex: 1; }
+.form-actions { display: flex; gap: 12px; }

@@ -1,0 +1,4 @@
+mat-card-header { display: flex; justify-content: space-between; align-items: center; }
+.loading-container { display: flex; justify-content: center; padding: 48px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; padding: 48px; color: var(--text-secondary); gap: 12px; }
+.ml-1 { margin-left: 8px; }

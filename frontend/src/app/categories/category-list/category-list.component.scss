@@ -1,0 +1,4 @@
+mat-card-header { display: flex; justify-content: space-between; align-items: center; }
+.loading-container { display: flex; justify-content: center; padding: 48px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; padding: 48px; color: var(--text-secondary); gap: 12px; }
+.empty-state mat-icon { font-size: 48px; width: 48px; height: 48px; }

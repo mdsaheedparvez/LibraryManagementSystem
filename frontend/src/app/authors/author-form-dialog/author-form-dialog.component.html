@@ -1,0 +1,27 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Edit Author' : 'Add Author' }}</h2>
+<mat-dialog-content>
+  <form [formGroup]="form" class="dialog-form">
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Name</mat-label><input matInput formControlName="name" placeholder="Author name">
+      <mat-error *ngIf="form.get('name')?.hasError('required')">Required</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Biography</mat-label><textarea matInput formControlName="biography" rows="3"></textarea>
+    </mat-form-field>
+    <div class="form-row">
+      <mat-form-field appearance="outline" class="half-width">
+        <mat-label>Nationality</mat-label><input matInput formControlName="nationality">
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="half-width">
+        <mat-label>Email</mat-label><input matInput formControlName="email" type="email">
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Phone</mat-label><input matInput formControlName="phone">
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-raised-button color="primary" (click)="onSubmit()" [disabled]="form.invalid">Save</button>
+</mat-dialog-actions>

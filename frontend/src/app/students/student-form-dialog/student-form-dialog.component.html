@@ -1,0 +1,35 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Edit Student' : 'Add Student' }}</h2>
+<mat-dialog-content>
+  <form [formGroup]="form" class="dialog-form">
+    <div class="form-row">
+      <mat-form-field appearance="outline" class="half-width">
+        <mat-label>First Name</mat-label><input matInput formControlName="firstName">
+        <mat-error *ngIf="form.get('firstName')?.hasError('required')">Required</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="half-width">
+        <mat-label>Last Name</mat-label><input matInput formControlName="lastName">
+        <mat-error *ngIf="form.get('lastName')?.hasError('required')">Required</mat-error>
+      </mat-form-field>
+    </div>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Username</mat-label><input matInput formControlName="username">
+      <mat-error *ngIf="form.get('username')?.hasError('required')">Required</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Email</mat-label><input matInput formControlName="email" type="email">
+      <mat-error *ngIf="form.get('email')?.hasError('required')">Required</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width" *ngIf="!isEdit">
+      <mat-label>Password</mat-label><input matInput formControlName="password" type="password">
+      <mat-error *ngIf="form.get('password')?.hasError('required')">Required</mat-error>
+      <mat-error *ngIf="form.get('password')?.hasError('minlength')">Min 6 characters</mat-error>
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full-width">
+      <mat-label>Phone</mat-label><input matInput formControlName="phone">
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-raised-button color="primary" (click)="onSubmit()" [disabled]="form.invalid">Save</button>
+</mat-dialog-actions>

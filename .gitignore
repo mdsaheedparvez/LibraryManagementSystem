@@ -1,0 +1,15 @@
+backend/target/
+frontend/node_modules/
+frontend/dist/
+postgresql/
+*.zip
+*.exe
+*.war
+*.log
+backend/logs/
+backend/uploads/
+.idea/
+.settings/
+.classpath
+.project
+.vscode/
