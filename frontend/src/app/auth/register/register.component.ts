@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../auth.service';
 
@@ -13,6 +13,7 @@ export class RegisterComponent implements OnInit {
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
+  private phonePattern = /^\+?[0-9]{10,15}$/;
 
   registerForm!: FormGroup;
   isLoading = false;
@@ -32,7 +33,7 @@ export class RegisterComponent implements OnInit {
       confirmPassword: ['', [Validators.required]],
       firstName: ['', [Validators.required, Validators.maxLength(50)]],
       lastName: ['', [Validators.required, Validators.maxLength(50)]],
-      phone: ['', [Validators.pattern(/^\+?[0-9]{10,15}$/)]]
+      phone: ['', [this.optionalPhoneValidator()]]
     }, { validator: this.passwordMatchValidator });
   }
 
@@ -44,6 +45,15 @@ export class RegisterComponent implements OnInit {
     } else {
       confirmPassword?.setErrors(null);
     }
+  }
+
+  optionalPhoneValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+      if (!control.value || String(control.value).trim() === '') {
+        return null; // empty is valid (optional field)
+      }
+      return this.phonePattern.test(control.value) ? null : { pattern: 'Invalid phone number' };
+    };
   }
 
   onSubmit(): void {
